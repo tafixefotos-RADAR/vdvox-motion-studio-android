@@ -109,6 +109,9 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-image-picker",
     "expo-media-library",
+    "expo-image",
+    "expo-secure-store",
+    "expo-status-bar",
     [
       "expo-audio",
       {
