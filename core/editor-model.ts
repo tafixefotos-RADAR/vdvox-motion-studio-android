@@ -7,6 +7,16 @@ export type EditorMedia = {
   type: "image" | "video";
   name: string;
   duration?: number;
+  rotation?: 0 | 90 | 180 | 270;
+  fit?: "cover" | "contain";
+};
+
+export type EditorTrack = {
+  uri: string;
+  name: string;
+  mimeType?: string;
+  duration?: number;
+  volume: number;
 };
 
 export type EditorRecipe = {
@@ -25,5 +35,9 @@ export type EditorProject = {
   duration: number;
   template: EditorTemplate;
   recipe: EditorRecipe;
+  intro: string;
+  transition: string;
+  track?: EditorTrack;
+  originalAudioVolume: number;
   updatedAt: string;
 };

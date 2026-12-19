@@ -1,4 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -11,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { EditorMedia, EditorRecipe } from "../../core/editor-model";
+import type { EditorMedia, EditorRecipe, EditorTrack } from "../../core/editor-model";
 import { createVariationRecipe, recipeSummary } from "../../core/variation-engine";
 
 type Format = "vertical" | "horizontal" | "square";
@@ -32,6 +33,9 @@ const TEMPLATES: Array<{ id: Template; label: string; detail: string }> = [
   { id: "impact", label: "Impacto rápido", detail: "Mais energia" },
 ];
 
+const INTRO_OPTIONS = ["Entrada limpa", "Título energético", "Sem introdução"];
+const TRANSITIONS = ["Impacto", "Whip", "Dissolve", "Zoom", "Flash", "Slide"];
+
 export default function HomeScreen() {
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [format, setFormat] = useState<Format>("vertical");
@@ -41,6 +45,12 @@ export default function HomeScreen() {
   const [recipe, setRecipe] = useState<EditorRecipe>(() => createVariationRecipe([], "flash"));
   const [recipeHistory, setRecipeHistory] = useState<EditorRecipe[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [intro, setIntro] = useState(INTRO_OPTIONS[0]);
+  const [transition, setTransition] = useState(TRANSITIONS[0]);
+  const [track, setTrack] = useState<EditorTrack | undefined>();
+  const [trackVolume, setTrackVolume] = useState(80);
+  const [originalAudioVolume, setOriginalAudioVolume] = useState(100);
+  const [selectedIndex, setSelectedIndex] = useState(0);
 
   useEffect(() => {
     AsyncStorage.getItem(PROJECT_STORAGE_KEY)
@@ -53,6 +63,11 @@ export default function HomeScreen() {
         if (project.template) setTemplate(project.template);
         if (project.recipe) setRecipe(project.recipe);
         if (Array.isArray(project.recipeHistory)) setRecipeHistory(project.recipeHistory);
+        if (project.intro) setIntro(project.intro);
+        if (project.transition) setTransition(project.transition);
+        if (project.track) setTrack(project.track);
+        if (typeof project.trackVolume === "number") setTrackVolume(project.trackVolume);
+        if (typeof project.originalAudioVolume === "number") setOriginalAudioVolume(project.originalAudioVolume);
       })
       .catch(() => undefined)
       .finally(() => setIsHydrated(true));
@@ -67,9 +82,14 @@ export default function HomeScreen() {
       template,
       recipe,
       recipeHistory: [...recipeHistory, recipe].slice(-20),
+      intro,
+      transition,
+      track,
+      trackVolume,
+      originalAudioVolume,
       updatedAt: new Date().toISOString(),
     })).catch(() => undefined);
-  }, [duration, format, isHydrated, media, recipe, recipeHistory, template]);
+  }, [duration, format, intro, isHydrated, media, originalAudioVolume, recipe, recipeHistory, template, track, trackVolume, transition]);
 
   const formatInfo = FORMATS.find((item) => item.id === format) ?? FORMATS[0];
   const mediaLabel = media.length === 0 ? "Adicione momentos" : `${media.length} ${media.length === 1 ? "ficheiro" : "ficheiros"}`;
@@ -109,6 +129,41 @@ export default function HomeScreen() {
 
   function removeMedia(id: string) {
     setMedia((current) => current.filter((item) => item.id !== id));
+    setSelectedIndex((current) => Math.max(0, Math.min(current, media.length - 2)));
+  }
+
+  function moveMedia(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= media.length) return;
+    setMedia((current) => {
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+    setSelectedIndex(target);
+  }
+
+  function updateSelectedMedia(update: Partial<MediaItem>) {
+    setMedia((current) => current.map((item, index) => index === selectedIndex ? { ...item, ...update } : item));
+  }
+
+  async function pickTrack() {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "audio/*",
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      setTrack({ uri: asset.uri, name: asset.name, mimeType: asset.mimeType, volume: trackVolume });
+    } catch {
+      Alert.alert("Não foi possível importar a trilha", "Escolha um ficheiro de áudio existente no dispositivo.");
+    }
+  }
+
+  function clearTrack() {
+    setTrack(undefined);
   }
 
   function regenerateRecipe() {
@@ -156,7 +211,7 @@ export default function HomeScreen() {
           </View>
           <View style={styles.previewStage}>
             <View style={[styles.previewCanvas, { width: previewSize.width, height: previewSize.height }]}>
-              {media[0]?.type === "image" ? <Image source={{ uri: media[0].uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+              {media[0]?.type === "image" ? <Image source={{ uri: media[0].uri }} style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${media[0].rotation ?? 0}deg` }] }]} resizeMode={media[0].fit ?? "cover"} /> : null}
               <View style={styles.previewShade} />
               <View style={styles.previewTag}><Text style={styles.previewTagText}>{media.length ? "MOMENTO REAL" : "CAPA DO REEL"}</Text></View>
               <View style={styles.previewBottom}>
@@ -181,11 +236,12 @@ export default function HomeScreen() {
             <View style={styles.sectionHeader}><Text style={styles.sectionLabel}>MEDIA DO PROJETO</Text><Text style={styles.count}>{media.length}/30</Text></View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mediaRail}>
               {media.map((item, index) => (
-                <View key={item.id} style={styles.mediaItem}>
+                <Pressable key={item.id} onPress={() => setSelectedIndex(index)} style={[styles.mediaItem, selectedIndex === index && styles.mediaItemActive]}>
                   {item.type === "image" ? <Image source={{ uri: item.uri }} style={styles.mediaThumb} resizeMode="cover" /> : <View style={[styles.mediaThumb, styles.videoThumb]}><Text style={styles.videoLabel}>VÍDEO</Text><Text style={styles.videoIndex}>{index + 1}</Text></View>}
                   <Pressable onPress={() => removeMedia(item.id)} style={styles.removeButton}><Text style={styles.removeText}>×</Text></Pressable>
                   <Text numberOfLines={1} style={styles.mediaName}>{item.name}</Text>
-                </View>
+                  <View style={styles.reorderRow}><Pressable onPress={() => moveMedia(index, -1)} style={styles.reorderButton}><Text style={styles.reorderText}>‹</Text></Pressable><Text style={styles.orderNumber}>{index + 1}</Text><Pressable onPress={() => moveMedia(index, 1)} style={styles.reorderButton}><Text style={styles.reorderText}>›</Text></Pressable></View>
+                </Pressable>
               ))}
             </ScrollView>
           </View>
@@ -205,6 +261,30 @@ export default function HomeScreen() {
         <View style={styles.panel}>
           <View style={styles.sectionHeader}><Text style={styles.sectionLabel}>TEMPLATE</Text><Text style={styles.count}>ESTILO</Text></View>
           {TEMPLATES.map((item) => <Pressable key={item.id} onPress={() => setTemplate(item.id)} style={[styles.templateRow, template === item.id && styles.templateActive]}><View style={[styles.templateSwatch, item.id === "flash" ? styles.swatchLime : item.id === "impact" ? styles.swatchRed : styles.swatchWhite]} /><View style={styles.templateCopy}><Text style={styles.templateTitle}>{item.label}</Text><Text style={styles.templateDetail}>{item.detail}</Text></View><Text style={[styles.radio, template === item.id && styles.radioActive]}>{template === item.id ? "●" : "○"}</Text></Pressable>)}
+        </View>
+
+        <View style={styles.panel}>
+          <View style={styles.sectionHeader}><Text style={styles.sectionLabel}>INTRODUÇÃO</Text><Text style={styles.count}>ABERTURA</Text></View>
+          <View style={styles.chipRow}>{INTRO_OPTIONS.map((item) => <Pressable key={item} onPress={() => setIntro(item)} style={[styles.chip, intro === item && styles.chipActive]}><Text style={[styles.chipText, intro === item && styles.chipTextActive]}>{item}</Text></Pressable>)}</View>
+        </View>
+
+        <View style={styles.panel}>
+          <View style={styles.sectionHeader}><Text style={styles.sectionLabel}>TRANSIÇÃO ENTRE MOMENTOS</Text><Text style={styles.count}>{transition.toUpperCase()}</Text></View>
+          <View style={styles.chipRow}>{TRANSITIONS.map((item) => <Pressable key={item} onPress={() => setTransition(item)} style={[styles.chip, transition === item && styles.chipActive]}><Text style={[styles.chipText, transition === item && styles.chipTextActive]}>{item}</Text></Pressable>)}</View>
+        </View>
+
+        <View style={styles.panel}>
+          <View style={styles.sectionHeader}><Text style={styles.sectionLabel}>EDIÇÃO DA FOTO</Text><Text style={styles.count}>{media.length ? `MOMENTO ${selectedIndex + 1}` : "SELECCIONE MEDIA"}</Text></View>
+          <View style={styles.editRow}><Pressable onPress={() => updateSelectedMedia({ fit: "cover" })} style={[styles.editChoice, media[selectedIndex]?.fit !== "contain" && styles.editChoiceActive]}><Text style={styles.editIcon}>▣</Text><Text style={styles.editText}>Preencher</Text></Pressable><Pressable onPress={() => updateSelectedMedia({ fit: "contain" })} style={[styles.editChoice, media[selectedIndex]?.fit === "contain" && styles.editChoiceActive]}><Text style={styles.editIcon}>□</Text><Text style={styles.editText}>Conter</Text></Pressable><Pressable onPress={() => updateSelectedMedia({ rotation: (((media[selectedIndex]?.rotation ?? 0) + 90) % 360) as 0 | 90 | 180 | 270 })} style={styles.editChoice}><Text style={styles.editIcon}>↻</Text><Text style={styles.editText}>Rodar</Text></Pressable></View>
+          <Text style={styles.helper}>Toque numa miniatura para a seleccionar. Use ‹ e › para trocar a ordem.</Text>
+        </View>
+
+        <View style={styles.panel}>
+          <View style={styles.sectionHeader}><Text style={styles.sectionLabel}>TRILHA E ÁUDIO ORIGINAL</Text><Text style={styles.count}>{track ? "SELECCIONADA" : "NENHUMA"}</Text></View>
+          <Pressable onPress={pickTrack} style={styles.trackButton}><Text style={styles.trackIcon}>♫</Text><View style={styles.trackCopy}><Text style={styles.trackTitle}>{track?.name ?? "Seleccionar ou importar trilha"}</Text><Text style={styles.trackDetail}>{track ? "Ficheiro local pronto para pré-visualização" : "MP3, M4A, WAV ou outro áudio existente"}</Text></View><Text style={styles.chevron}>›</Text></Pressable>
+          {track ? <Pressable onPress={clearTrack} style={styles.clearTrack}><Text style={styles.clearTrackText}>Remover trilha seleccionada</Text></Pressable> : null}
+          <View style={styles.volumeRow}><Text style={styles.volumeLabel}>Trilha {trackVolume}%</Text><View style={styles.volumeButtons}>{[0, 40, 80, 100].map((value) => <Pressable key={value} onPress={() => { setTrackVolume(value); setTrack((current) => current ? { ...current, volume: value } : current); }} style={[styles.volumeButton, trackVolume === value && styles.volumeActive]}><Text style={[styles.volumeText, trackVolume === value && styles.volumeTextActive]}>{value}</Text></Pressable>)}</View></View>
+          <View style={styles.volumeRow}><Text style={styles.volumeLabel}>Áudio original {originalAudioVolume}%</Text><View style={styles.volumeButtons}>{[0, 50, 100].map((value) => <Pressable key={value} onPress={() => setOriginalAudioVolume(value)} style={[styles.volumeButton, originalAudioVolume === value && styles.volumeActive]}><Text style={[styles.volumeText, originalAudioVolume === value && styles.volumeTextActive]}>{value}</Text></Pressable>)}</View></View>
         </View>
 
         <View style={styles.recipeCard}>
@@ -271,7 +351,8 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   count: { color: "#c8ff00", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
   mediaRail: { gap: 10, paddingVertical: 4 },
-  mediaItem: { width: 90 },
+  mediaItem: { width: 90, paddingBottom: 4, borderRadius: 14 },
+  mediaItemActive: { borderWidth: 1, borderColor: "#c8ff00", padding: 3 },
   mediaThumb: { width: 90, height: 90, borderRadius: 13, backgroundColor: "#17252e" },
   videoThumb: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#ff2027" },
   videoLabel: { color: "#ff2027", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
@@ -279,6 +360,10 @@ const styles = StyleSheet.create({
   removeButton: { position: "absolute", right: -6, top: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: "#ff2027", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#071016" },
   removeText: { color: "#fff", fontSize: 18, lineHeight: 19 },
   mediaName: { color: "#8da0ad", fontSize: 10, marginTop: 6 },
+  reorderRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 5 },
+  reorderButton: { width: 22, height: 22, borderRadius: 7, backgroundColor: "#24343e", alignItems: "center", justifyContent: "center" },
+  reorderText: { color: "#c8ff00", fontSize: 19, lineHeight: 20 },
+  orderNumber: { color: "#667a86", fontSize: 10, fontWeight: "900" },
   panel: { backgroundColor: "#101a22", borderRadius: 18, borderWidth: 1, borderColor: "#1c2b35", padding: 14, gap: 12 },
   choiceRow: { flexDirection: "row", gap: 8 },
   choice: { flex: 1, backgroundColor: "#17252e", borderRadius: 12, paddingVertical: 12, paddingHorizontal: 8, borderWidth: 1, borderColor: "#24343e" },
@@ -304,6 +389,30 @@ const styles = StyleSheet.create({
   templateDetail: { color: "#8da0ad", fontSize: 11, marginTop: 2 },
   radio: { color: "#667a86", fontSize: 18 },
   radioActive: { color: "#c8ff00" },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { backgroundColor: "#17252e", borderRadius: 10, borderWidth: 1, borderColor: "#24343e", paddingHorizontal: 10, paddingVertical: 9 },
+  chipActive: { backgroundColor: "#24320d", borderColor: "#c8ff00" },
+  chipText: { color: "#8da0ad", fontSize: 11, fontWeight: "800" },
+  chipTextActive: { color: "#c8ff00" },
+  editRow: { flexDirection: "row", gap: 8 },
+  editChoice: { flex: 1, alignItems: "center", gap: 4, backgroundColor: "#17252e", borderRadius: 10, paddingVertical: 10, borderWidth: 1, borderColor: "#24343e" },
+  editChoiceActive: { backgroundColor: "#24320d", borderColor: "#c8ff00" },
+  editIcon: { color: "#c8ff00", fontSize: 19 },
+  editText: { color: "#f8fafc", fontSize: 10, fontWeight: "800" },
+  trackButton: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#17252e", borderRadius: 12, padding: 11 },
+  trackIcon: { color: "#c8ff00", fontSize: 25, width: 28, textAlign: "center" },
+  trackCopy: { flex: 1 },
+  trackTitle: { color: "#f8fafc", fontSize: 12, fontWeight: "900" },
+  trackDetail: { color: "#8da0ad", fontSize: 10, marginTop: 3 },
+  clearTrack: { alignSelf: "flex-start", paddingVertical: 2 },
+  clearTrackText: { color: "#ff6670", fontSize: 10, fontWeight: "800" },
+  volumeRow: { gap: 8 },
+  volumeLabel: { color: "#8da0ad", fontSize: 11, fontWeight: "800" },
+  volumeButtons: { flexDirection: "row", gap: 7 },
+  volumeButton: { flex: 1, alignItems: "center", backgroundColor: "#17252e", borderRadius: 8, paddingVertical: 7 },
+  volumeActive: { backgroundColor: "#c8ff00" },
+  volumeText: { color: "#8da0ad", fontSize: 10, fontWeight: "900" },
+  volumeTextActive: { color: "#071016" },
   recipeCard: { flexDirection: "row", alignItems: "center", gap: 11, padding: 13, borderRadius: 16, backgroundColor: "#18252d", borderLeftWidth: 3, borderLeftColor: "#c8ff00" },
   recipeIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: "#24320d", alignItems: "center", justifyContent: "center" },
   recipeSpark: { color: "#c8ff00", fontSize: 18, fontWeight: "900" },
