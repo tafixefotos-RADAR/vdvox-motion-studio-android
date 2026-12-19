@@ -12,6 +12,7 @@ A aplicação usa o starter gerido Expo Mobile do Webdev: Expo Router, React Nat
 - `app.config.ts`: nome, bundle ID, permissões e plugins Expo.
 - `requirements.md`: requisitos persistentes e limites da fase.
 - `core/variation-engine.ts`: futura camada partilhada para pontuar media, gerar receitas editoriais e evitar repetições entre publicações.
+- `core/editor-model.ts`: futuro modelo multiplataforma para media, timeline, receita, áudio e exportação, sem transportar a interface desktop.
 
 ## Design Movement
 
@@ -39,4 +40,4 @@ Cabeçalho compacto com marca e contador de media; cartão de preview central; s
 
 ## Evolução
 
-A próxima fase deve extrair o motor de composição para uma camada partilhada, acrescentar um motor inteligente de variação editorial, encoder MP4 nativo e guardar projectos/histórico com AsyncStorage. Cada publicação deve receber uma receita com combinação variável de hook, ordem de media, duração de planos, transições, grafismos e CTA, penalizando combinações já usadas. A memória local deve funcionar offline; a API online só deve ser introduzida depois de o fluxo local estar estável e apenas para capacidades que não possam ser executadas localmente.
+A próxima fase deve extrair o motor de composição para uma camada partilhada, acrescentar um motor inteligente de variação editorial, encoder MP4 nativo e guardar projectos/histórico com AsyncStorage. A paridade com Windows será implementada por capacidades: importação/timeline, templates, transições, efeitos, texto, logótipos, metadados, trilhas e mistura de áudio, exportação, legendas IA, análise visual e capas IA. Cada publicação deve receber uma receita com combinação variável de hook, ordem de media, duração de planos, transições, grafismos e CTA, penalizando combinações já usadas. A memória local deve funcionar offline; a API online só deve ser introduzida depois de o fluxo local estar estável e apenas para capacidades que não possam ser executadas localmente.

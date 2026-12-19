@@ -19,14 +19,21 @@ Aplicação Android da família VDVOX MOTION STUDIO para criar projetos de Reels
 - Manter memória local das publicações anteriores e usar essa memória para reduzir padrões repetidos entre Reels.
 - Avaliar a media importada e sugerir uma receita de montagem adequada ao conteúdo, sem obrigar o utilizador a escolher manualmente todos os detalhes.
 
+## Paridade funcional com Windows
+
+A versão Android deve alcançar a mesma capacidade editorial principal da versão Windows, adaptada à utilização táctil. Isto inclui fila de media e timeline, formatos e duração, templates, transições e efeitos de movimento, texto sobreposto, logótipos personalizados, metadados do evento, trilhas existentes com controlo de volume, preservação e mistura do áudio original, pré-visualização, exportação de vídeo, criação de legendas com IA quando autorizada, análise visual e criação de capas quando autorizada.
+
+As funcionalidades devem partilhar conceitos e receitas com Windows, mas não devem copiar DOM, canvas ou dependências desktop para o Android. Cada plataforma pode ter uma implementação nativa própria.
+
 ## Restrições
 
 - Não incluir chaves privadas, tokens ou credenciais no APK.
 - Não alterar o projeto `tafixe-video-generator`.
 - Não adicionar chamadas de IA sem pedido explícito.
 - O pedido explícito de inteligência editorial autoriza a implementação de um motor de variação; a primeira versão deve privilegiar lógica local determinística e só usar serviços de IA externos quando forem necessários e autorizados.
+- As capacidades de IA da versão Windows (legendas, análise visual e capas) só podem ser adicionadas ao Android através de interfaces seguras, sem transportar chaves para o APK e sem activar chamadas pagas por defeito.
 - As permissões Android devem limitar-se a media e notificações conforme necessário.
 
 ## Próxima fase
 
-Adicionar composição/exportação MP4 nativa local, motor inteligente de variação editorial, reprodução de áudio local e persistência de projetos depois de a primeira versão de importação e pré-visualização ser validada no dispositivo Android.
+Adicionar composição/exportação MP4 nativa local, paridade editorial com Windows, motor inteligente de variação editorial, reprodução de áudio local e persistência de projetos depois de a primeira versão de importação e pré-visualização ser validada no dispositivo Android.
