@@ -1,5 +1,6 @@
 import * as ImagePicker from "expo-image-picker";
-import { useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Image,
@@ -10,16 +11,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import type { EditorMedia, EditorRecipe } from "../../core/editor-model";
+import { createVariationRecipe, recipeSummary } from "../../core/variation-engine";
 
 type Format = "vertical" | "horizontal" | "square";
 type Template = "flash" | "editorial" | "impact";
-type MediaItem = {
-  id: string;
-  uri: string;
-  type: "image" | "video";
-  name: string;
-  duration?: number;
-};
+type MediaItem = EditorMedia;
+
+const PROJECT_STORAGE_KEY = "vdvox-motion-studio:editor-project";
 
 const FORMATS: Array<{ id: Format; label: string; ratio: string }> = [
   { id: "vertical", label: "Vertical", ratio: "9:16" },
@@ -39,6 +38,38 @@ export default function HomeScreen() {
   const [duration, setDuration] = useState(25);
   const [template, setTemplate] = useState<Template>("flash");
   const [isPicking, setIsPicking] = useState(false);
+  const [recipe, setRecipe] = useState<EditorRecipe>(() => createVariationRecipe([], "flash"));
+  const [recipeHistory, setRecipeHistory] = useState<EditorRecipe[]>([]);
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(PROJECT_STORAGE_KEY)
+      .then((stored) => {
+        if (!stored) return;
+        const project = JSON.parse(stored);
+        if (Array.isArray(project.media)) setMedia(project.media);
+        if (project.format) setFormat(project.format);
+        if (project.duration) setDuration(project.duration);
+        if (project.template) setTemplate(project.template);
+        if (project.recipe) setRecipe(project.recipe);
+        if (Array.isArray(project.recipeHistory)) setRecipeHistory(project.recipeHistory);
+      })
+      .catch(() => undefined)
+      .finally(() => setIsHydrated(true));
+  }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    AsyncStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify({
+      media,
+      format,
+      duration,
+      template,
+      recipe,
+      recipeHistory: [...recipeHistory, recipe].slice(-20),
+      updatedAt: new Date().toISOString(),
+    })).catch(() => undefined);
+  }, [duration, format, isHydrated, media, recipe, recipeHistory, template]);
 
   const formatInfo = FORMATS.find((item) => item.id === format) ?? FORMATS[0];
   const mediaLabel = media.length === 0 ? "Adicione momentos" : `${media.length} ${media.length === 1 ? "ficheiro" : "ficheiros"}`;
@@ -78,6 +109,12 @@ export default function HomeScreen() {
 
   function removeMedia(id: string) {
     setMedia((current) => current.filter((item) => item.id !== id));
+  }
+
+  function regenerateRecipe() {
+    const next = createVariationRecipe(media, template, [...recipeHistory, recipe]);
+    setRecipeHistory((current) => [...current, recipe].slice(-20));
+    setRecipe(next);
   }
 
   function exportProject() {
@@ -170,7 +207,15 @@ export default function HomeScreen() {
           {TEMPLATES.map((item) => <Pressable key={item.id} onPress={() => setTemplate(item.id)} style={[styles.templateRow, template === item.id && styles.templateActive]}><View style={[styles.templateSwatch, item.id === "flash" ? styles.swatchLime : item.id === "impact" ? styles.swatchRed : styles.swatchWhite]} /><View style={styles.templateCopy}><Text style={styles.templateTitle}>{item.label}</Text><Text style={styles.templateDetail}>{item.detail}</Text></View><Text style={[styles.radio, template === item.id && styles.radioActive]}>{template === item.id ? "●" : "○"}</Text></Pressable>)}
         </View>
 
-        <View style={styles.recipeCard}><View style={styles.recipeIcon}><Text style={styles.recipeSpark}>✦</Text></View><View style={styles.recipeCopy}><Text style={styles.recipeTitle}>Receita do Reel</Text><Text style={styles.recipeText}>Introdução + momentos + finalização</Text></View><Text style={styles.recipeTime}>{duration}s</Text></View>
+        <View style={styles.recipeCard}>
+          <View style={styles.recipeIcon}><Text style={styles.recipeSpark}>✦</Text></View>
+          <View style={styles.recipeCopy}>
+            <Text style={styles.recipeTitle}>Receita inteligente</Text>
+            <Text style={styles.recipeText}>{recipeSummary(recipe)}</Text>
+            <Text style={styles.recipeMeta}>Memória local · {recipeHistory.length} receitas analisadas</Text>
+          </View>
+          <Pressable onPress={regenerateRecipe} style={styles.recipeButton}><Text style={styles.recipeButtonText}>NOVA</Text></Pressable>
+        </View>
 
         <Pressable onPress={exportProject} style={({ pressed }) => [styles.exportButton, pressed && styles.pressed]}><Text style={styles.exportText}>Preparar exportação</Text><Text style={styles.exportArrow}>↗</Text></Pressable>
         <Text style={styles.footerNote}>Os ficheiros permanecem no dispositivo. Nenhuma media é enviada nesta fase.</Text>
@@ -265,6 +310,9 @@ const styles = StyleSheet.create({
   recipeCopy: { flex: 1 },
   recipeTitle: { color: "#f8fafc", fontWeight: "900", fontSize: 13 },
   recipeText: { color: "#8da0ad", fontSize: 11, marginTop: 3 },
+  recipeMeta: { color: "#667a86", fontSize: 9, marginTop: 4 },
+  recipeButton: { borderWidth: 1, borderColor: "#c8ff00", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 7 },
+  recipeButtonText: { color: "#c8ff00", fontSize: 9, fontWeight: "900", letterSpacing: 0.8 },
   recipeTime: { color: "#c8ff00", fontWeight: "900", fontSize: 13 },
   exportButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: "#ff2027", borderRadius: 16, paddingVertical: 16, marginTop: 2 },
   exportText: { color: "#fff", fontSize: 15, fontWeight: "900", letterSpacing: 0.4 },
