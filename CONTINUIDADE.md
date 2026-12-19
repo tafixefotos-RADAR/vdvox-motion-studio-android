@@ -20,7 +20,7 @@ O build final não deve ser iniciado automaticamente por uma IA. O proprietário
 
 ## Estado no checkpoint de referência
 
-O projecto está preparado para continuar o desenvolvimento Android. A importação de fotografias e vídeos, a escolha de formato/duração/template e o branding VDVOX estão implementados. As dependências Expo/RN estão alinhadas e as verificações TypeScript e Expo passaram no último ciclo.
+O projecto está preparado para continuar o desenvolvimento Android. A importação de fotografias e vídeos, a escolha de formato/duração/template e o branding VDVOX estão implementados. As dependências Expo/RN estão alinhadas e as verificações TypeScript e Expo passaram no último ciclo. A próxima prioridade é alcançar a paridade funcional principal com Windows, com adaptação nativa ao toque e sem copiar o código desktop.
 
 O APK ainda não foi gerado. A reprodução de trilhas e a exportação MP4 com incorporação da trilha seleccionada e controlo separado do áudio original ainda exigem implementação e validação com um vídeo e uma trilha reais.
 
@@ -34,4 +34,4 @@ O repositório pode ser continuado por outra conta ou IA sem depender da conta M
 
 ## Próximos passos técnicos
 
-Primeiro, concluir o leitor de trilhas e a selecção persistente de ficheiros de áudio. Depois, implementar o compositor/exportador MP4 nativo que preserve o áudio original com volume independente e incorpore a trilha seleccionada. Finalmente, testar um vídeo exportado num dispositivo Android e só depois iniciar o APK de produção.
+Primeiro, implementar o modelo editorial/timeline equivalente ao Windows. Depois, concluir o leitor de trilhas e a selecção persistente de ficheiros de áudio. Em seguida, implementar o compositor/exportador MP4 nativo que preserve o áudio original com volume independente e incorpore a trilha seleccionada. Depois acrescentar transições, efeitos, texto, logótipos, metadados e capacidades IA seguras. Finalmente, testar um vídeo exportado num dispositivo Android e só depois iniciar o APK de produção.
